@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wangaratta Webmap</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v7.5.2/ol.css">
+  <link rel="stylesheet"
+    href="https://unpkg.com/ol-layerswitcher@4.1.2/dist/ol-layerswitcher.css">
+  <script src="https://cdn.jsdelivr.net/npm/ol@v7.5.2/dist/ol.js"></script>
+  <script
+    src="https://unpkg.com/ol-layerswitcher@4.1.2/dist/ol-layerswitcher.js">
+  </script>
+  <style>
+    html, body, #map { height: 100%; margin: 0; background: #ffffff;
+      font-family: Arial, sans-serif; }
+    /* house control skin */
+    .ol-control > * { background-color:#f8f8f8!important;
+      color:#444444!important; border-radius:0px; }
+    .ol-control { background-color: rgba(255,255,255,.4)!important;
+      padding: 2px!important; }
+    .ol-control > *:focus, .ol-control > *:hover {
+      background-color: rgba(248,248,248,0.7)!important; }
+    .project-title { margin:0; padding:6px 10px; font-size:16px;
+      color:#444!important; background:#f8f8f8; }
+    .title-sub { padding:0 10px 6px 10px; font-size:11px; color:#444;
+      background:#f8f8f8; line-height:1.5; }
+    .layer-switcher .panel { max-height: 85vh; overflow-y:auto;
+      font-size: 12.5px; }
+    .layer-switcher li.group > label { font-weight: bold; }
+    .lyr-swatch { display:inline-block; width:12px; height:12px;
+      margin-right:5px; border:1px solid #777; vertical-align:-1px; }
+    /* popup */
+    .ol-popup { position:absolute; background:#fff; padding:15px;
+      border-radius:10px; border:1px solid #cccccc; bottom:12px; left:-50px;
+      min-width:260px; max-width:380px; max-height:340px; overflow-y:auto;
+      box-shadow:0 1px 4px rgba(0,0,0,0.2); font-size:12.5px; }
+    .ol-popup:after { top:100%; border:solid transparent; content:" ";
+      position:absolute; border-top-color:#fff; border-width:10px;
+      left:48px; }
+    .ol-popup-closer { text-decoration:none; position:absolute; top:6px;
+      right:10px; color:#666; }
+    .popup-h { font-weight:bold; padding:7px 0 2px 0; color:#333;
+      border-bottom:1px solid #ddd; }
+    .popup-t { border-collapse:collapse; width:100%; }
+    .popup-t td { padding:1.5px 4px; vertical-align:top; }
+    .popup-t td.k { font-weight:bold; white-space:nowrap; width:42%; }
+    .pending { color:#888; font-style:italic; padding:3px 0; }
+    /* search control */
+    .search-ctl button { width:28px; height:28px; }
+    .search-ctl input { width:230px; height:24px; font-size:13px;
+      padding:2px 6px; border:1px solid #ccc; display:none; }
+    .search-ctl .hits { position:absolute; background:#fff; width:238px;
+      border:1px solid #ccc; display:none; max-height:220px;
+      overflow-y:auto; z-index:1000; }
+    .search-ctl .hits div { padding:4px 6px; cursor:pointer;
+      font-size:12px; }
+    .search-ctl .hits div:hover { background:#eef; }
+    /* measure */
+    .ol-tooltip { position:relative; background:rgba(0,0,0,0.5);
+      border-radius:4px; color:#fff; padding:4px 8px; font-size:12px;
+      white-space:nowrap; }
+    .ol-tooltip-static { background-color:#f8f8f8; color:#444;
+      border:1px solid #ccc; }
+    /* Google Places bar (stubbed until API key configured) */
+    #search-container { position:absolute; top:10px; left:50%;
+      transform:translateX(-50%); width:350px;
+      background:rgba(255,255,255,0.95); padding:10px; border-radius:5px;
+      box-shadow:0 2px 6px rgba(0,0,0,0.3); display:none; z-index:900; }
+    #search-container input { width:100%; box-sizing:border-box;
+      padding:8px 12px; border:1px solid #ccc; border-radius:4px;
+      font-size:14px; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="popup" class="ol-popup">
+    <a href="#" id="popup-closer" class="ol-popup-closer">&#10006;</a>
+    <div id="popup-content"></div>
+  </div>
+  <div id="search-container"><input id="places-input"
+    placeholder="Enter address"></div>
+  <script src="data/sites.js"></script>
+  <script src="data/deducts.js"></script>
+  <script src="data/dd.js"></script>
+  <script src="data/schools.js"></script>
+  <script src="data/other.js"></script>
+  <script src="data/zones_desired.js"></script>
+  <script src="data/zones_other.js"></script>
+  <script src="data/suburb.js"></script>
+  <script src="data/lga.js"></script>
+  <script>
+  var CFG = {"title": "Wangaratta Webmap", "generated": "2026-07-02", "siteCount": 682, "grossHa": 20917.8, "ndhHa": 13677.7, "lotYieldRate": 20, "fitExtent": [16278355.64824424, -4362647.417261679, 16311202.472531658, -4332792.512036163], "dedStyle": {"waterway": ["#36B6E5", 0.5, "WB - Waterways Buffered"], "FO": ["#092491", 0.45, "FO - Floodway Overlay"], "HO": ["#D5B43C", 0.3, "HO - Heritage Overlay"], "VPO": ["#23AF08", 0.3, "VPO - Vegetation Protection Overlay"], "waterbody": ["#146DFF", 0.5, "Water Bodies (lakes/dams)"], "easement": ["#FF0004", 0.45, "Easements (buffered)"], "unzoned": ["#980043", 0.45, "Unzoned Land"], "transmission": ["#DD1C77", 0.45, "Transmission Easements"], "school": ["#FF8C00", 0.4, "School Land (PUZ2)"]}, "dedLabels": {"FO": "Floodway Overlay (FO)", "HO": "Heritage Overlay (HO)", "VPO": "Vegetation Protection (VPO)", "easement": "Easements", "waterway": "Waterway buffers", "waterbody": "Water bodies", "unzoned": "Unzoned land", "transmission": "Transmission easements"}, "ddStyle": {"LSIO": ["#7B0AF3", 0.48], "BMO": ["#FFD92F", 0.35], "BPA": ["#E6C229", 0.35], "DDO": ["#D4A017", 0.35], "DPO": ["#C49102", 0.35], "PAO": ["#DAA520", 0.35], "RXO": ["#EEC900", 0.35], "SLO": ["#B8860B", 0.35], "ESO": ["#9ACD32", 0.35], "SBO": ["#8FBC8F", 0.35], "RO": ["#BDB76B", 0.35], "IPO": ["#EEE8AA", 0.35], "NCO": ["#F0E68C", 0.35]}, "ddTitles": {"LSIO": "LSIO - Land Subject to Inundation Overlay", "BMO": "BMO - Bushfire Management Overlay", "BPA": "BPA - Bushfire Prone Area", "DDO": "DDO - Design and Development Overlay", "DPO": "DPO - Development Plan Overlay", "PAO": "PAO - Public Acquisition Overlay", "RXO": "RXO - Road Closure Overlay", "SLO": "SLO - Significant Landscape Overlay", "ESO": "ESO - Environmental Significance Overlay", "SBO": "SBO - Special Building Overlay", "RO": "RO - Restructure Overlay", "IPO": "IPO - Incorporated Plan Overlay", "NCO": "NCO - Neighbourhood Character Overlay"}, "otherTitles": {"SMO": "SMO - Salinity Management Overlay", "SCO": "SCO - Specific Controls Overlay", "EMO": "EMO - Erosion Management Overlay", "EAO": "EAO - Environmental Audit Overlay", "DCPO": "DCPO - Development Contributions Plan Overlay", "AEO": "AEO - Airport Environs Overlay", "CLPO": "CLPO - City Link Project Overlay", "ICO": "ICO - Infrastructure Contributions Overlay", "MAEO": "MAEO - Melbourne Airport Environs Overlay", "PO": "PO - Parking Overlay", "PPTN": "PPTN - Principal Public Transport Network"}, "zoneFill": {"UGZ": "#EEA4A4", "GRZ": "#FFB5CF", "FZ": "#DEFFED", "RGZ": "#FFA0B4", "NRZ": "#FFD3E8", "LDRZ": "#FFCFE3", "MUZ": "#E8B3FF", "TZ": "#F4A6A6", "CDZ": "#F0C8C8", "ACZ": "#E6A9C8", "CCZ": "#D9A3C0", "PDZ": "#EFB0B0", "RLZ": "#F5E9D3", "PCRZ": "#93E077", "PPRZ": "#8BE68B", "PUZ": "#77C4E5", "IN1Z": "#D8B4E2", "IN2Z": "#CBA0DB", "IN3Z": "#BE8CD4", "C1Z": "#A8CCE0", "C2Z": "#8FBCD9", "TRZ": "#CCCCCC", "SUZ": "#E0D5C0", "RCZ": "#B8D9A8", "RAZ": "#D9E8C4", "GWZ": "#C4E0B0", "GWAZ": "#D0E8C0", "UFZ": "#A0C4E8", "CA": "#DDDDDD", "PZ": "#B0C4DE", "DZ": "#B0C4DE"}, "dedFields": ["ded_FO_ha", "ded_HO_ha", "ded_VPO_ha", "ded_easement_ha", "ded_unzoned_ha", "ded_waterbody_ha", "ded_waterway_ha"], "ddFields": ["dd_BMO_ha", "dd_BPA_ha", "dd_DDO_ha", "dd_DPO_ha", "dd_LSIO_ha", "dd_PAO_ha", "dd_RXO_ha", "dd_SLO_ha"], "googleKey": ""};
+
+  // ---------- helpers ----------
+  function hexRGBA(hex, a) {
+    var r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16),
+        b = parseInt(hex.slice(5,7),16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  }
+  function swatch(hex) {
+    return '<span class="lyr-swatch" style="background:' + hex +
+           '"></span>';
+  }
+  function swatchOutline(hex) {
+    return '<span class="lyr-swatch" style="background:transparent;' +
+           'border:2px solid ' + hex + '"></span>';
+  }
+  function fmt(x, d) {
+    if (x === null || x === undefined || isNaN(x)) return '-';
+    return Number(x).toLocaleString(undefined,
+      {minimumFractionDigits: d===undefined?2:d,
+       maximumFractionDigits: d===undefined?2:d});
+  }
+  var gj = new ol.format.GeoJSON();
+  function feats(data) {
+    return gj.readFeatures(data, {dataProjection:'EPSG:4326',
+      featureProjection:'EPSG:3857'});
+  }
+  function vec(features, opts) {
+    return new ol.layer.Vector(Object.assign({
+      source: new ol.source.Vector({features: features})
+    }, opts));
+  }
+  function polyStyle(hex, opacity, outline, outw) {
+    return new ol.style.Style({
+      stroke: new ol.style.Stroke({color: outline || '#232323',
+        width: outw || 0.5}),
+      fill: new ol.style.Fill({color: hexRGBA(hex, opacity)})
+    });
+  }
+  function parcelStyle(hex) {   // coloured outline, near-invisible fill
+    return new ol.style.Style({
+      stroke: new ol.style.Stroke({color: hex, width: 1.2}),
+      fill: new ol.style.Fill({color: 'rgba(255,255,255,0.02)'})
+    });
+  }
+
+  // ---------- base layers ----------
+  var lyrGoogle = new ol.layer.Tile({
+    title: 'Google Maps', type: 'base', visible: false,
+    source: new ol.source.XYZ({
+      url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+      attributions: 'Map data &copy; Google'})
+  });
+  var lyrEsri = new ol.layer.Tile({
+    title: 'ESRI Satellite (ArcGIS/World_Imagery)', type: 'base',
+    visible: true,
+    source: new ol.source.XYZ({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/' +
+           'World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      attributions: 'Imagery &copy; Esri | Vicmap &copy; DTP Victoria | ' +
+                    'Grange Development'})
+  });
+  var grpBase = new ol.layer.Group({title:'Base Layer', fold:'open',
+    layers:[lyrGoogle, lyrEsri]});
+
+  // ---------- zone context groups ----------
+  function zoneLayers(data) {
+    var out = [];
+    if (typeof data === 'undefined' || data === null) return out;
+    var fs = feats(data).sort(function(a, b) {
+      return (a.get('zone_code') || '') < (b.get('zone_code') || '') ?
+        -1 : 1;
+    });
+    fs.forEach(function(f) {
+      var code = f.get('zone_code');
+      var basec = (code || '').replace(/\d+$/, '');
+      var hex = CFG.zoneFill[basec] || '#CFCFCF';
+      var desc = f.get('zone_description') || '';
+      out.push(vec([f], {
+        title: swatch(hex) + code + (desc ? ' - ' + desc : ''),
+        visible: false,
+        style: new ol.style.Style({fill:
+          new ol.style.Fill({color: hexRGBA(hex, 0.5)})})
+      }));
+    });
+    return out;
+  }
+  var grpUnzonedZones = new ol.layer.Group({title:'Unzoned', fold:'close',
+    layers: zoneLayers(typeof json_zones_other !== 'undefined' ?
+      json_zones_other : undefined)});
+  var grpZonedZones = new ol.layer.Group({title:'Zoned', fold:'close',
+    layers: zoneLayers(typeof json_zones_desired !== 'undefined' ?
+      json_zones_desired : undefined)});
+
+  // ---------- Other Overlays ----------
+  var otherLyrs = [];
+  if (typeof json_other !== 'undefined') {
+    feats(json_other).forEach(function(f) {
+      var code = f.get('code');
+      otherLyrs.push(vec([f], {
+        title: swatch('#9E9E9E') + (CFG.otherTitles[code] || code),
+        visible: false, style: polyStyle('#9E9E9E', 0.30)}));
+    });
+  }
+  var grpOther = new ol.layer.Group({title:'Other Overlays', fold:'close',
+    layers: otherLyrs});
+
+  // ---------- Note to Due Diligence ----------
+  var ddLyrs = [];
+  if (typeof json_dd !== 'undefined') {
+    feats(json_dd).forEach(function(f) {
+      var code = f.get('code');
+      var st = CFG.ddStyle[code] || ['#EEC900', 0.35];
+      ddLyrs.push(vec([f], {
+        title: swatch(st[0]) + (CFG.ddTitles[code] || code),
+        visible: false, style: polyStyle(st[0], st[1], '#8A7000')}));
+    });
+  }
+  var grpDD = new ol.layer.Group({title:'Note to Due Diligence',
+    fold:'close', layers: ddLyrs});
+
+  // ---------- NDH Deducted Overlays ----------
+  var dedLyrs = [];
+  if (typeof json_deducts !== 'undefined') {
+    feats(json_deducts).sort(function(a, b) {
+      return (a.get('dtype') || '') < (b.get('dtype') || '') ? -1 : 1;
+    }).forEach(function(f) {
+      var t = f.get('dtype');
+      var st = CFG.dedStyle[t] || ['#C00000', 0.45, t];
+      dedLyrs.push(vec([f], {
+        title: swatch(st[0]) + st[2],
+        visible: false, style: polyStyle(st[0], st[1])}));
+    });
+  }
+  if (typeof json_schools !== 'undefined') {
+    var sst = CFG.dedStyle['school'];
+    dedLyrs.push(vec(feats(json_schools), {
+      title: swatch(sst[0]) + sst[2], visible: false,
+      style: polyStyle(sst[0], sst[1])}));
+  }
+  var grpDeduct = new ol.layer.Group({title:'NDH Deducted Overlays',
+    fold:'close', layers: dedLyrs});
+
+  // ---------- placeholders: PSP / Growth Area Boundaries ----------
+  function placeholder(msg) {
+    return new ol.layer.Vector({title: msg, visible: false,
+      source: new ol.source.Vector()});
+  }
+  var grpGAB = new ol.layer.Group({title:'Growth Area Boundaries',
+    fold:'close',
+    layers:[placeholder('None digitised yet (pending strategy work)')]});
+  var grpPSP = new ol.layer.Group({title:'PSP', fold:'close',
+    layers:[placeholder('None digitised yet (pending strategy work)')]});
+
+  // ---------- Parcel Attributes (the product) ----------
+  var allSites = feats(json_sites);
+  var zonedF = [], rezoneF = [], unzonedF = [];
+  allSites.forEach(function(f) {
+    var c = f.get('zone_class');
+    if (c === 'Zoned') zonedF.push(f);
+    else if (c === 'Rezone') rezoneF.push(f);
+    else unzonedF.push(f);
+  });
+  var lyrZoned = vec(zonedF, {title: swatchOutline('#23FF23') + 'Zoned',
+    visible: true, style: parcelStyle('#23FF23')});
+  var lyrRezone = vec(rezoneF, {title: swatchOutline('#2323FF') + 'Rezone',
+    visible: true, style: parcelStyle('#2323FF')});
+  var lyrUnzoned = vec(unzonedF, {
+    title: swatchOutline('#232323') +
+           'Unzoned (rezone-candidate context)',
+    visible: false, style: parcelStyle('#232323')});
+  lyrZoned.set('interactive', true);
+  lyrRezone.set('interactive', true);
+  lyrUnzoned.set('interactive', true);
+  var grpParcels = new ol.layer.Group({title:'Parcel Attributes',
+    fold:'open', layers:[lyrUnzoned, lyrRezone, lyrZoned]});
+
+  // ---------- Administrative ----------
+  var adminLyrs = [];
+  if (typeof json_suburb !== 'undefined') {
+    adminLyrs.push(vec(feats(json_suburb), {
+      title: swatchOutline('#696969') + 'Suburb', visible: true,
+      declutter: true,
+      style: function(f) {
+        return new ol.style.Style({
+          stroke: new ol.style.Stroke({color:'#696969', width:1,
+            lineDash:[4,4]}),
+          text: new ol.style.Text({text: f.get('locality_name') || '',
+            font: '11px Arial', fill: new ol.style.Fill({color:'#f3f3f3'}),
+            stroke: new ol.style.Stroke({color:'#232323', width:3})})
+        });
+      }}));
+  }
+  if (typeof json_lga !== 'undefined') {
+    adminLyrs.push(vec(feats(json_lga), {
+      title: swatchOutline('#232323') + 'LGA', visible: true,
+      style: new ol.style.Style({stroke:
+        new ol.style.Stroke({color:'#232323', width:2})})}));
+  }
+  var grpAdmin = new ol.layer.Group({title:'Administrative', fold:'open',
+    layers: adminLyrs});
+
+  // ---------- Label Switch ----------
+  function anchorPoint(g) {
+    var t = g.getType();
+    if (t === 'MultiPolygon') return g.getInteriorPoints().getPoint(0);
+    if (t === 'Polygon') return g.getInteriorPoint();
+    return new ol.geom.Point(ol.extent.getCenter(g.getExtent()));
+  }
+  var labelF = allSites.map(function(f) {
+    var c = new ol.Feature({geometry: anchorPoint(f.getGeometry())});
+    c.set('label', f.get('label'));
+    c.set('ndh', f.get('ndh_ha'));
+    return c;
+  });
+  var lyrLabels = vec(labelF, {
+    title: 'Parcel Attributes Label', visible: true, declutter: true,
+    maxResolution: 40,
+    style: function(f) {
+      return new ol.style.Style({
+        text: new ol.style.Text({
+          text: (f.get('label') || '') + '\n' + fmt(f.get('ndh'),1) +
+                ' ndh ha',
+          font: '10px Arial', fill: new ol.style.Fill({color:'#ffffff'}),
+          stroke: new ol.style.Stroke({color:'#232323', width:3})})
+      });
+    }});
+  var grpLabels = new ol.layer.Group({title:'Label Switch', fold:'open',
+    layers:[lyrLabels]});
+
+  // ---------- map (layersList order = spec section 8, bottom -> top) -----
+  var map = new ol.Map({
+    target: 'map',
+    layers: [grpBase, grpUnzonedZones, grpZonedZones, grpOther, grpDD,
+             grpDeduct, grpGAB, grpPSP, grpParcels, grpAdmin, grpLabels],
+    view: new ol.View({maxZoom: 28, minZoom: 1})
+  });
+  map.getView().fit(CFG.fitExtent, {padding:[30,30,30,30]});
+
+  // ---------- layer switcher (house config) ----------
+  var layerSwitcher = new LayerSwitcher({
+    activationMode: 'click', startActive: true, tipLabel: 'Layers',
+    collapseLabel: '»', collapseTipLabel: 'Close',
+    groupSelectStyle: 'group'
+  });
+  map.addControl(layerSwitcher);
+  map.addControl(new ol.control.ScaleLine({units:'metric'}));
+
+  // ---------- title control ----------
+  var titleDiv = document.createElement('div');
+  titleDiv.className = 'ol-control';
+  titleDiv.style.cssText = 'top:.5em;left:3em;position:absolute;';
+  titleDiv.innerHTML = '<h2 class="project-title">' + CFG.title +
+    '</h2><div class="title-sub">' + CFG.generated + ' &middot; ' +
+    CFG.siteCount + ' sites &ge;10 ha &middot; Gross ' +
+    fmt(CFG.grossHa,1) + ' ha &rarr; NDH ' + fmt(CFG.ndhHa,1) + ' ha</div>';
+  map.addControl(new ol.control.Control({element: titleDiv}));
+
+  // ---------- popup (house schema) ----------
+  var popupEl = document.getElementById('popup');
+  var popup = new ol.Overlay({element: popupEl,
+    autoPan: {animation: {duration: 150}}});
+  map.addOverlay(popup);
+  var hl = new ol.layer.Vector({   // red click-highlight (house)
+    source: new ol.source.Vector(), zIndex: 99,
+    style: new ol.style.Style({
+      stroke: new ol.style.Stroke({color:'#FF0000', width:1}),
+      fill: new ol.style.Fill({color:'rgba(255,0,0,0.1)'})})
+  });
+  map.addLayer(hl);
+  document.getElementById('popup-closer').onclick = function() {
+    popup.setPosition(undefined); hl.getSource().clear(); return false;
+  };
+
+  function popupHTML(p) {
+    var h = '<div class="popup-h" style="padding-top:0">PARCEL</div>';
+    h += '<table class="popup-t">';
+    function row(k, v) {
+      if (v === null || v === undefined || v === '') return;
+      h += '<tr><td class="k">' + k + '</td><td>' + v + '</td></tr>';
+    }
+    row('Address', p.address || '(no address point) SPI ' + p.spi);
+    row('SPI', p.spi);
+    row('Zoned / Rezone', p.zone_class);
+    row('Current Zone', p.zone +
+        (p.zone_desc ? ' - ' + p.zone_desc : ''));
+    row('Gross HA', fmt(p.gross_ha));
+    row('NDH', fmt(p.ndh_ha) + ' ha (' + fmt(p.pct_developable,1) + '%)');
+    if (p.school_ndh_ha > 0) row('School NDH', fmt(p.school_ndh_ha));
+    var present = [];
+    CFG.ddFields.forEach(function(fd) {
+      if (p[fd] > 0) present.push(fd.replace(/^dd_/,'').replace(/_ha$/,''));
+    });
+    ['FO','HO','VPO'].forEach(function(c) {
+      if (p['ded_' + c + '_ha'] > 0) present.push(c);
+    });
+    row('Overlays', present.length ? present.join(', ') : 'none');
+    var deds = [];
+    CFG.dedFields.forEach(function(fd) {
+      if (p[fd] > 0) {
+        var t = fd.replace(/^ded_/,'').replace(/_ha$/,'');
+        deds.push([(CFG.dedStyle[t] ? CFG.dedStyle[t][2] :
+                    (CFG.dedLabels[t] || t)), p[fd]]);
+      }
+    });
+    if (p.school_ndh_ha > 0)
+      deds.push([CFG.dedStyle['school'][2], p.school_ndh_ha]);
+    deds.sort(function(a,b){ return b[1]-a[1]; });
+    deds.forEach(function(d) { row('Deduct: ' + d[0], fmt(d[1]) + ' ha'); });
+    row('Lot Yield @ ' + CFG.lotYieldRate + 'Dw/Ha', p.lot_yield);
+    h += '</table>';
+    if (p.zone_class !== 'Unzoned') {
+      h += '<div class="popup-h">VALUE @ 350m2</div>' +
+           '<div class="pending">Market values pending (Monday join)</div>';
+      h += '<div class="popup-h">OWNERSHIP</div>' +
+           '<div class="pending">Vendor research pending (Monday join)' +
+           '</div>';
+    }
+    return h;
+  }
+
+  map.on('singleclick', function(evt) {
+    var hit = null;
+    map.forEachFeatureAtPixel(evt.pixel, function(f, lyr) {
+      if (!hit && lyr && lyr.get('interactive')) hit = f;
+    });
+    hl.getSource().clear();
+    if (hit) {
+      hl.getSource().addFeature(hit);
+      var props = hit.getProperties(); delete props.geometry;
+      document.getElementById('popup-content').innerHTML =
+        popupHTML(props);
+      popup.setPosition(evt.coordinate);
+    } else {
+      popup.setPosition(undefined);
+    }
+  });
+
+  // ---------- attribute search (Address, binoculars, zoom 16) ----------
+  var searchDiv = document.createElement('div');
+  searchDiv.className = 'ol-control search-ctl';
+  searchDiv.style.cssText = 'top:3.2em;left:.5em;position:absolute;';
+  searchDiv.innerHTML =
+    '<button type="button" title="Search feature ...">' +
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="#444" stroke-width="2.4"><circle cx="10" cy="10" r="7"/>' +
+    '<line x1="15" y1="15" x2="22" y2="22"/></svg></button>' +
+    '<input type="text" placeholder="Search feature ...">' +
+    '<div class="hits"></div>';
+  map.addControl(new ol.control.Control({element: searchDiv}));
+  var sBtn = searchDiv.querySelector('button');
+  var sInp = searchDiv.querySelector('input');
+  var sHits = searchDiv.querySelector('.hits');
+  sBtn.onclick = function() {
+    var vis = sInp.style.display === 'inline-block';
+    sInp.style.display = vis ? 'none' : 'inline-block';
+    sHits.style.display = 'none';
+    if (!vis) sInp.focus();
+  };
+  sInp.oninput = function() {
+    var q = sInp.value.trim().toUpperCase();
+    sHits.innerHTML = ''; sHits.style.display = 'none';
+    if (q.length < 2) return;
+    var n = 0;
+    for (var i = 0; i < allSites.length && n < 8; i++) {
+      var lbl = (allSites[i].get('label') || '');
+      if (lbl.toUpperCase().indexOf(q) >= 0) {
+        (function(f, lbl) {
+          var d = document.createElement('div');
+          d.textContent = lbl;
+          d.onclick = function() {
+            sHits.style.display = 'none'; sInp.value = lbl;
+            var ext = f.getGeometry().getExtent();
+            map.getView().fit(ext, {maxZoom: 16, duration: 400,
+              padding: [40,40,40,40]});
+            hl.getSource().clear(); hl.getSource().addFeature(f);
+            var props = f.getProperties(); delete props.geometry;
+            document.getElementById('popup-content').innerHTML =
+              popupHTML(props);
+            popup.setPosition(ol.extent.getCenter(ext));
+          };
+          sHits.appendChild(d);
+        })(allSites[i], lbl);
+        n++;
+      }
+    }
+    if (n) sHits.style.display = 'block';
+  };
+
+  // ---------- measure tool (house fa-ruler equivalent) ----------
+  var measureDiv = document.createElement('div');
+  measureDiv.className = 'ol-control';
+  measureDiv.style.cssText = 'top:5.6em;left:.5em;position:absolute;';
+  measureDiv.innerHTML = '<button type="button" title="Measure distance">' +
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="#444" stroke-width="2"><path d="M2 16 L16 2 L22 8 L8 22 Z"/>' +
+    '<path d="M6 12 l2 2 M9 9 l2 2 M12 6 l2 2"/></svg></button>';
+  map.addControl(new ol.control.Control({element: measureDiv}));
+  var measureSrc = new ol.source.Vector();
+  map.addLayer(new ol.layer.Vector({source: measureSrc, zIndex: 98,
+    style: new ol.style.Style({
+      stroke: new ol.style.Stroke({color:'#ffcc33', width:2}),
+      fill: new ol.style.Fill({color:'rgba(255,255,255,0.2)'})})}));
+  var draw = null, measureTip = null, measureTipEl = null;
+  function newTip() {
+    measureTipEl = document.createElement('div');
+    measureTipEl.className = 'ol-tooltip';
+    measureTip = new ol.Overlay({element: measureTipEl, offset: [0,-15],
+      positioning: 'bottom-center'});
+    map.addOverlay(measureTip);
+  }
+  measureDiv.querySelector('button').onclick = function() {
+    if (draw) { map.removeInteraction(draw); draw = null; return; }
+    newTip();
+    draw = new ol.interaction.Draw({source: measureSrc,
+      type: 'LineString'});
+    map.addInteraction(draw);
+    var listener;
+    draw.on('drawstart', function(e) {
+      listener = e.feature.getGeometry().on('change', function(ev) {
+        var len = ol.sphere.getLength(ev.target);
+        measureTipEl.innerHTML = len > 1000 ?
+          (len/1000).toFixed(2) + ' km' : len.toFixed(0) + ' m';
+        measureTip.setPosition(ev.target.getLastCoordinate());
+      });
+    });
+    draw.on('drawend', function() {
+      measureTipEl.className = 'ol-tooltip ol-tooltip-static';
+      ol.Observable.unByKey(listener);
+      newTip();
+    });
+  };
+
+  // ---------- geolocate ----------
+  var geoDiv = document.createElement('div');
+  geoDiv.className = 'ol-control';
+  geoDiv.style.cssText = 'top:8em;left:.5em;position:absolute;';
+  geoDiv.innerHTML = '<button type="button" title="My location">' +
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="#444" stroke-width="2"><circle cx="12" cy="12" r="7"/>' +
+    '<circle cx="12" cy="12" r="2" fill="#444"/>' +
+    '<path d="M12 1v4 M12 19v4 M1 12h4 M19 12h4"/></svg></button>';
+  map.addControl(new ol.control.Control({element: geoDiv}));
+  geoDiv.querySelector('button').onclick = function() {
+    navigator.geolocation.getCurrentPosition(function(pos) {
+      var c = ol.proj.fromLonLat([pos.coords.longitude,
+                                  pos.coords.latitude]);
+      map.getView().animate({center: c, zoom: 15, duration: 500});
+    });
+  };
+
+  // ---------- Google Places bar (stub: needs API key) ----------
+  // The legacy maps load the Google Maps JS API (libraries=places,geometry)
+  // with a client-side key and bind Autocomplete to #places-input, then
+  // animate to the place at zoom 15.3. Set webmap.google_maps_api_key in
+  // config.py to enable; hidden otherwise.
+  if (CFG.googleKey) {
+    var gs = document.createElement('script');
+    gs.src = 'https://maps.googleapis.com/maps/api/js?key=' +
+             CFG.googleKey + '&libraries=places&callback=initAutocomplete';
+    window.initAutocomplete = function() {
+      document.getElementById('search-container').style.display = 'block';
+      var ac = new google.maps.places.Autocomplete(
+        document.getElementById('places-input'));
+      ac.addListener('place_changed', function() {
+        var pl = ac.getPlace();
+        if (!pl.geometry) return;
+        var c = ol.proj.fromLonLat([pl.geometry.location.lng(),
+                                    pl.geometry.location.lat()]);
+        map.getView().animate({center: c, zoom: 15.3, duration: 600});
+      });
+    };
+    document.head.appendChild(gs);
+  }
+  </script>
+</body>
+</html>
